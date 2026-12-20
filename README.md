@@ -4,7 +4,7 @@ A hands-on workspace for learning AI by building small, reusable systems. The go
 
 ## How to use this repository
 
-Build shared components in `src/ai_playground/core/`, then compose them into focused experiments under `rag/`, `workflows/`, or `agentic_ai/`. Keep experiments small enough to compare approaches, but give reusable components clear interfaces and sensible defaults. Use notebooks for exploration; move stable logic into the package.
+Build foundational components in `src/ai_playground/core/` and use `src/ai_playground/llmkit/` for model-provider integrations and resilient model calls. Compose both into focused experiments under `rag/`, `workflows/`, or `agentic_ai/`. Keep experiments small enough to compare approaches, but give reusable components clear interfaces and sensible defaults. Use notebooks for exploration; move stable logic into the package.
 
 For each project, aim to capture:
 
@@ -36,14 +36,14 @@ Phases are a guide, not a requirement to use a particular framework. Start with 
 
 ```text
 src/ai_playground/
-├── core/       # Shared configuration, schemas, and building blocks
-├── rag/        # Retrieval-augmented generation projects
-├── workflows/  # Composed, stateful AI workflows
-└── agentic_ai/ # Tool-using and agent experiments
+|-- core/       # Shared configuration, schemas, embeddings, and utilities
+|-- llmkit/     # Provider-neutral async model clients and resilience wrappers
+|-- rag/        # Retrieval-augmented generation projects
+|-- workflows/  # Composed, stateful AI workflows
+`-- agentic_ai/ # Tool-using and agent experiments
 models/         # Locally downloaded model files
 notebooks/      # Exploratory analysis and prototypes
 ```
-
 ## Setup
 
 This project uses [uv](https://docs.astral.sh/uv/). Install dependencies with:
@@ -53,6 +53,32 @@ uv sync
 ```
 
 Copy `.env.example` to `.env` and add credentials for services you use. Keep secrets out of source control. Models configured for local download are stored under `models/` on first use.
+
+### Model calls with `llmkit`
+
+`core` contains provider-independent foundations such as settings, schemas, seeding, and embeddings. Model API calls live in `ai_playground.llmkit`, which provides a provider-neutral async interface, OpenAI and Anthropic adapters, normalized errors, streaming, and composable retry and fallback clients. The included fake provider supports local examples without network access or credentials. Provider SDKs are imported when their clients are constructed.
+
+Configure a provider with `ProviderConfig`; credentials can be passed directly or read from `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`. Here is a minimal async example:
+
+```python
+import asyncio
+
+from ai_playground.llmkit import ChatRequest, Message, ProviderConfig, create_client
+
+
+async def main() -> None:
+    config = ProviderConfig(provider="openai", model="gpt-4o-mini")
+    async with create_client(config) as client:
+        response = await client.chat(
+            ChatRequest(messages=[Message(role="user", content="Explain vector search briefly.")])
+        )
+        print(response.text)
+
+
+asyncio.run(main())
+```
+
+Wrap clients with `RetryingClient` for bounded retries and `FallbackClient` to try providers in order. See [the llmkit module guide](docs/LLMKIT.md) for supported behavior and current limitations.
 
 ## Engineering principles
 

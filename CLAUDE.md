@@ -1,0 +1,89 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Purpose
+
+This repository is a learning workspace for AI systems. The goal is to learn concepts by implementing and comparing working systems, while building reusable components with production-minded interfaces and behavior. Keep the work understandable for a learner: explain important tradeoffs and avoid adding complexity without a clear reason.
+
+## Commands
+
+Uses [uv](https://docs.astral.sh/uv/) with Python 3.12+. Python is installed through uv and bare `python` is not on PATH, so always use `uv run python ...`.
+
+```bash
+uv sync                              # install; pulls CUDA 12.8 torch wheels on Windows/Linux (large)
+uv run ai-playground                 # console entry point (currently a placeholder greeting)
+uv run --env-file .env python x.py   # run a script with provider keys loaded (see Configuration)
+uv add anthropic                     # required before using the Anthropic adapter; not a declared dependency
+uv run pytest                        # all tests
+uv run pytest tests/test_resilience.py::test_retries_are_bounded   # a single test
+```
+
+Tests use pytest; CI, linting, and type checking are deliberately deferred. Strict `xfail` tests mark known gaps: remove the marker when fixing one. To exercise model-call code without network or keys, use the `fake` provider (below).
+
+## Project layout
+
+- `src/ai_playground/core/`: shared foundations such as configuration, schemas, seeding, and embeddings.
+- `src/ai_playground/llmkit/`: provider-neutral async model clients and resilience wrappers. Model API calls belong here, not in `core/`.
+- `src/ai_playground/rag/`: retrieval and RAG experiments.
+- `src/ai_playground/workflows/`: composed and stateful workflows.
+- `src/ai_playground/agentic_ai/`: tool-using and agent experiments.
+- `notebooks/`: exploration and prototypes; move reusable logic into the package.
+- `models/`: downloaded local model files. Do not commit model weights.
+
+`rag/`, `workflows/`, and `agentic_ai/` are empty packages so far; `core/` and `llmkit/` hold the working code.
+
+## Architecture
+
+### llmkit
+
+Everything implements the `ModelClient` ABC (`base.py`): async `chat()`, `stream()` (an async generator), and `aclose()`. Callers build clients with `create_client(ProviderConfig(...))`.
+
+- **Registration**: `@register_provider("name")` adds an adapter to the registry in `factory.py`. Built-ins register as a side effect of `providers/__init__.py` importing them, so a new adapter module must be added to that import. External packages can register through the `llmkit.providers` entry-point group.
+- **Lazy SDK imports**: adapters import their SDK inside `__init__`, so a missing SDK only fails (with `ConfigurationError`) when that provider is constructed.
+- **Errors**: adapters translate SDK exceptions into the taxonomy in `errors.py` via `providers/_errors.py`. The `TRANSIENT` tuple alone decides what is retried or failed over.
+- **Resilience**: `RetryingClient` and `FallbackClient` are themselves `ModelClient`s, so they nest. SDK clients are created with `max_retries=0` so retries happen only in the wrapper. Streams are retried or failed over only before the first event.
+- **Fake provider**: `ProviderConfig(provider="fake", model="x", options={...})` echoes the last user message. The options `reply`, `fail_with` (an `LLMError` instance), and `fail_times` script replies and failures; requests are recorded in `client.calls`.
+
+See [docs/LLMKIT.md](docs/LLMKIT.md) for usage and current limitations.
+
+### Two sets of chat types
+
+`core/schemas.py` (Pydantic) and `llmkit/types.py` (dataclasses) both define `ChatRequest` and `ChatResponse`, with different fields (`max_output_tokens` vs `max_tokens`, `content` vs `text`). They are not interchangeable and nothing converts between them. llmkit clients take the `llmkit` types.
+
+### Configuration
+
+Two independent mechanisms:
+
+- `core.config.Settings` reads `AI_PLAYGROUND_*` variables and the `.env` file in the working directory. `get_settings()` is cached; call `get_settings.cache_clear()` after changing the environment.
+- `llmkit.ProviderConfig` reads `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` from `os.environ` only. It does **not** load `.env`, so use `uv run --env-file .env` or pass `api_key`.
+
+`TransformerEmbeddings` downloads its model to the repository's `models/` on first use. It does not read `Settings.models_dir`; pass `models_dir` explicitly to override the location.
+
+## Implementation conventions
+
+- Prefer small, typed, composable modules with clear inputs, outputs, and errors.
+- Keep provider-specific integrations behind replaceable interfaces where practical.
+- Make model and workflow choices configurable; avoid embedding machine-specific paths or secrets in code.
+- Validate inputs and treat model output and retrieved content as untrusted data.
+- Bound retries, timeouts, tool permissions, agent loops, and resource use.
+- Include evaluation and observability in AI workflows: quality, latency, and cost should be measurable where relevant.
+- Compare approaches against a baseline before adding complexity. Explain meaningful limitations and tradeoffs.
+- Use notebooks for investigation, not as the only home for reusable behavior.
+- Update `README.md` when the roadmap, setup, or repository structure changes.
+- Keep dependencies and `uv.lock` synchronized when changing `pyproject.toml` dependencies.
+
+## Learning approach
+
+Prefer framework-neutral implementations for foundational concepts, then use a framework when evaluating its tradeoffs is part of the learning goal. Favor bounded, inspectable workflows and explicit human review for consequential actions.
+
+The user already knows how these systems work at a high level and is here for depth, specifically how industry production projects are built:
+
+- Skip introductory explanations. Focus on failure modes, design alternatives, and why production systems choose one over another.
+- When reviewing, separate "works" from "production standard", and back claims with a runnable check where possible.
+- Say when a production practice is overkill at this repository's scale, and what would make it worthwhile.
+- Treat a roadmap item as done only when its behavior, including failure paths, is covered by tests and a small usage example exists.
+
+## Roadmaps
+
+Use [docs/SHORT_TERM_ROADMAP.md](docs/SHORT_TERM_ROADMAP.md) to track the current implementation checklist and [docs/ROADMAP.md](docs/ROADMAP.md) for the full learning sequence. Keep progress status current as repository work is completed.

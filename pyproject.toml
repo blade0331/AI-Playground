@@ -12,6 +12,7 @@ dependencies = [
     "sentence-transformers>=6.3.0",
     "torch>=2.11.0",
     "google-genai",
+    "openai>=2.0.0",
     "huggingface-hub>=0.34.0",
     "pydantic-settings>=2.16.4",
 ]
@@ -34,4 +35,9 @@ torch = [
 ]
 torchvision = [
   { index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
 ]

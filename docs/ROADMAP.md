@@ -4,13 +4,13 @@ This roadmap organizes the repository's experiments from shared foundations thro
 
 ## Phase 0: Shared foundations
 
-**Build:** Configuration, typed schemas, model clients, embeddings, token counting, retries, caching, and structured logging.
+**Build:** Shared configuration, typed schemas, embeddings, and model clients in the separate `llmkit` module, followed by token counting, caching, and structured logging.
 
 **Learn:** LLM APIs, tokens, sampling, context limits, and embeddings.
 
 **Practice:** Stable interfaces, dependency boundaries, secret management, and reproducible runs.
 
-**Current status:** Seeding and a local Sentence Transformers embedding wrapper exist. See the [short-term checklist](SHORT_TERM_ROADMAP.md) for remaining work.
+**Current status:** `core` provides shared configuration, schemas, seeding, and local embeddings. `llmkit` provides async provider-neutral chat, OpenAI and Anthropic adapters, streaming, normalized errors, retries, and fallback. See the [short-term checklist](SHORT_TERM_ROADMAP.md) and [LLMKit guide](LLMKIT.md) for remaining work and usage.
 
 ## Phase 1: Search and retrieval
 

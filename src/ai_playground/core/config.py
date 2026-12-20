@@ -28,8 +28,6 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     models_dir: Path = Field(default_factory=_default_models_dir)
     default_model: str = "gemini-2.5-flash"
-    request_timeout_seconds: float = Field(default=30.0, gt=0)
-    max_retries: int = Field(default=2, ge=0, le=10)
 
 
 @lru_cache(maxsize=1)
