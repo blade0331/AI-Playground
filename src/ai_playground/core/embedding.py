@@ -1,13 +1,34 @@
+import logging
+import time
 from pathlib import Path
-from typing import Sequence
+from typing import Protocol, Sequence, runtime_checkable
 
+import numpy as np
 import torch
 from huggingface_hub import snapshot_download
 from sentence_transformers import SentenceTransformer
 
+logger = logging.getLogger(__name__)
+
+
+@runtime_checkable
+class Embedder(Protocol):
+    """What retrieval code depends on, so local and API embedding models are interchangeable.
+
+    ``embed`` returns a float32 array of shape ``[len(texts), embedding_dim]``. Rows are
+    L2-normalized when the implementation says so, which makes dot product equal cosine.
+    ``model_name`` belongs in index metadata: vectors from different models must never
+    be compared, so an index built with one model is invalid for another.
+    """
+
+    model_name: str
+    embedding_dim: int
+
+    def embed(self, texts: Sequence[str]) -> np.ndarray: ...
+
 
 class TransformerEmbeddings:
-    """Sentence embeddings from a packaged Sentence Transformers model.
+    """Sentence embeddings from a packaged Sentence Transformers model. Implements ``Embedder``.
 
     Downloads the complete model pipeline into the project's ``models``
     directory on first use, then loads it from that local copy on later runs.
@@ -37,7 +58,10 @@ class TransformerEmbeddings:
 
         # modules.json identifies a Sentence Transformers pipeline; checking
         # only config.json would miss the packaged pooling and other modules.
-        if not (self.model_path / "modules.json").is_file():
+        start = time.perf_counter()
+        downloaded = not (self.model_path / "modules.json").is_file()
+        if downloaded:
+            logger.info("embedding.download", extra={"model": model_name, "path": str(self.model_path)})
             self.models_dir.mkdir(parents=True, exist_ok=True)
             snapshot_download(
                 repo_id=self.model_name,
@@ -49,7 +73,13 @@ class TransformerEmbeddings:
             device=self.device,
         )
         self.model.max_seq_length = max_length
-        self.embedding_dim = self.model.get_sentence_embedding_dimension()
+        # Renamed in newer sentence-transformers; keep the old name for older installs.
+        get_dim = getattr(self.model, "get_embedding_dimension", None) or self.model.get_sentence_embedding_dimension
+        self.embedding_dim = get_dim()
+        logger.info("embedding.loaded", extra={
+            "model": model_name, "device": self.device, "dim": self.embedding_dim,
+            "downloaded": downloaded, "load_ms": round((time.perf_counter() - start) * 1000, 1),
+        })
 
     @torch.inference_mode()
     def encode(
@@ -82,6 +112,7 @@ class TransformerEmbeddings:
         if effective_batch_size <= 0:
             raise ValueError("batch_size must be positive.")
 
+        start = time.perf_counter()
         embeddings = self.model.encode(
             texts,
             batch_size=effective_batch_size,
@@ -89,7 +120,15 @@ class TransformerEmbeddings:
             normalize_embeddings=self.normalize,
             show_progress_bar=False,
         ).cpu()
+        logger.debug("embedding.encode", extra={
+            "model": self.model_name, "count": len(texts),
+            "latency_ms": round((time.perf_counter() - start) * 1000, 1),
+        })
 
         if convert_to_numpy:
             return embeddings.numpy()
         return embeddings
+
+    def embed(self, texts: Sequence[str]) -> np.ndarray:
+        """``Embedder`` interface: float32 NumPy array, one row per text."""
+        return self.encode(texts, convert_to_numpy=True).astype(np.float32, copy=False)

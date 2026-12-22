@@ -36,13 +36,16 @@ Phases are a guide, not a requirement to use a particular framework. Start with 
 
 ```text
 src/ai_playground/
-|-- core/       # Shared configuration, schemas, embeddings, and utilities
+|-- core/       # Shared configuration, embeddings, logging, and utilities
 |-- llmkit/     # Provider-neutral async model clients and resilience wrappers
 |-- rag/        # Retrieval-augmented generation projects
 |-- workflows/  # Composed, stateful AI workflows
 `-- agentic_ai/ # Tool-using and agent experiments
+examples/       # Small runnable scripts for each finished component
+data/           # Downloaded datasets and local caches (not committed)
 models/         # Locally downloaded model files
 notebooks/      # Exploratory analysis and prototypes
+tests/          # pytest suite; runs offline with the fake provider
 ```
 ## Setup
 
@@ -56,7 +59,7 @@ Copy `.env.example` to `.env` and add credentials for services you use. Keep sec
 
 ### Model calls with `llmkit`
 
-`core` contains provider-independent foundations such as settings, schemas, seeding, and embeddings. Model API calls live in `ai_playground.llmkit`, which provides a provider-neutral async interface, OpenAI and Anthropic adapters, normalized errors, streaming, and composable retry and fallback clients. The included fake provider supports local examples without network access or credentials. Provider SDKs are imported when their clients are constructed.
+`core` contains provider-independent foundations such as settings, seeding, embeddings, and structured logging. Model API calls live in `ai_playground.llmkit`, which provides a provider-neutral async interface, OpenAI and Anthropic adapters, normalized errors, streaming, token counting, and composable retry, fallback, caching, and logging clients. The included fake provider supports local examples without network access or credentials. Provider SDKs are imported when their clients are constructed.
 
 Configure a provider with `ProviderConfig`; credentials can be passed directly or read from `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`. Here is a minimal async example:
 
@@ -78,7 +81,14 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-Wrap clients with `RetryingClient` for bounded retries and `FallbackClient` to try providers in order. See [the llmkit module guide](docs/LLMKIT.md) for supported behavior and current limitations.
+Wrap clients with `RetryingClient` for bounded retries, `FallbackClient` to try providers in order, `CachingClient` to reuse responses, and `LoggingClient` for one structured log event per call. See [the llmkit module guide](docs/LLMKIT.md) for supported behavior and current limitations.
+
+`examples/phase0_foundations.py` runs these together. It works offline with the fake provider, or with Gemini through its OpenAI-compatible endpoint:
+
+```bash
+uv run python examples/phase0_foundations.py --pretty
+uv run --env-file .env python examples/phase0_foundations.py --provider gemini
+```
 
 ## Engineering principles
 

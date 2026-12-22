@@ -1,21 +1,16 @@
-"""Shared building blocks for AI Playground projects."""
+"""Shared building blocks for AI Playground projects.
+
+Model-call types (ChatRequest, ChatResponse, ...) live in ``ai_playground.llmkit``.
+``embedding`` is not imported here, so ``import ai_playground.core`` stays light (no torch).
+"""
 
 from ai_playground.core.config import Settings, get_settings
-from ai_playground.core.schemas import (
-    ChatMessage,
-    ChatRequest,
-    ChatResponse,
-    MessageRole,
-    TokenUsage,
-)
+from ai_playground.core.logs import JsonFormatter, KeyValueFormatter, configure_logging
 
 __all__ = [
-    "ChatMessage",
-    "ChatRequest",
-    "ChatResponse",
-    "MessageRole",
+    "JsonFormatter",
+    "KeyValueFormatter",
     "Settings",
-    "TokenUsage",
+    "configure_logging",
     "get_settings",
 ]
-

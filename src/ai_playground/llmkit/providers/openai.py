@@ -1,14 +1,39 @@
 """OpenAI, plus anything OpenAI-compatible (Azure gateway, Ollama, vLLM, LiteLLM) via base_url."""
 from __future__ import annotations
 
-from typing import AsyncIterator
+import logging
+from functools import lru_cache
+from typing import Any, AsyncIterator
 
 from ..base import ModelClient
 from ..config import ProviderConfig
 from ..errors import ConfigurationError, LLMError
 from ..factory import register_provider
-from ..types import ChatRequest, ChatResponse, StreamEvent, Usage, normalize_finish
+from ..types import ChatRequest, ChatResponse, StreamEvent, TokenCount, Usage, normalize_finish
 from ._errors import map_sdk_error
+
+logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=32)
+def _encoding(model: str, official_api: bool) -> Any | None:
+    """tiktoken encoding for an OpenAI model, or None when no faithful tokenizer is available.
+
+    Other servers behind base_url (Gemini, Ollama, vLLM) tokenize differently, so an
+    OpenAI tokenizer would give a confident-looking wrong number; they get the estimate.
+    """
+    try:
+        import tiktoken
+    except ImportError:
+        return None
+    try:
+        return tiktoken.encoding_for_model(model)
+    except KeyError:
+        # Unknown name: on OpenAI's own API, newer models use o200k_base.
+        return tiktoken.get_encoding("o200k_base") if official_api else None
+    except Exception as exc:  # BPE files download on first use; offline means no tokenizer
+        logger.warning("llm.tokenizer_unavailable", extra={"model": model, "error_type": type(exc).__name__})
+        return None
 
 
 @register_provider("openai")
@@ -20,6 +45,7 @@ class OpenAIClient(ModelClient):
             raise ConfigurationError("pip install 'llmkit[openai]'", provider="openai") from e
         self._sdk = openai
         self._cfg = config
+        self.model = config.model
         key = config.resolved_api_key()
         if not key and not config.base_url:
             raise ConfigurationError("OPENAI_API_KEY (or api_key) is required", provider="openai")
@@ -40,6 +66,16 @@ class OpenAIClient(ModelClient):
         if r.stop: kw["stop"] = r.stop
         kw.update(r.extra)
         return kw
+
+    async def count_tokens(self, request: ChatRequest) -> TokenCount:
+        model = request.model or self._cfg.model
+        enc = _encoding(model, official_api=self._cfg.base_url is None)
+        if enc is None:
+            return await super().count_tokens(request)
+        # Chat framing (3 tokens per message, 3 to prime the reply) follows OpenAI's
+        # published recipe; it can drift by a few tokens across model generations.
+        n = 3 + sum(3 + len(enc.encode(m.role)) + len(enc.encode(m.content)) for m in request.messages)
+        return TokenCount(n, source="tokenizer")
 
     async def chat(self, request: ChatRequest) -> ChatResponse:
         kw = self._kwargs(request)

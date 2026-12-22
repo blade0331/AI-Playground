@@ -10,7 +10,7 @@ This roadmap organizes the repository's experiments from shared foundations thro
 
 **Practice:** Stable interfaces, dependency boundaries, secret management, and reproducible runs.
 
-**Current status:** `core` provides shared configuration, schemas, seeding, and local embeddings. `llmkit` provides async provider-neutral chat, OpenAI and Anthropic adapters, streaming, normalized errors, retries, and fallback. See the [short-term checklist](SHORT_TERM_ROADMAP.md) and [LLMKit guide](LLMKIT.md) for remaining work and usage.
+**Current status:** Complete. `core` provides shared configuration, seeding, local embeddings behind an `Embedder` protocol, and structured logging. `llmkit` provides async provider-neutral chat, OpenAI and Anthropic adapters, streaming, normalized errors, retries, fallback, token counting, response caching, and per-call logging. `examples/phase0_foundations.py` runs them together. See the [short-term checklist](SHORT_TERM_ROADMAP.md) and [LLMKit guide](LLMKIT.md) for remaining work and usage.
 
 ## Phase 1: Search and retrieval
 

@@ -6,7 +6,7 @@ from ..base import ModelClient
 from ..config import ProviderConfig
 from ..errors import ConfigurationError, LLMError
 from ..factory import register_provider
-from ..types import ChatRequest, ChatResponse, StreamEvent, Usage, normalize_finish
+from ..types import ChatRequest, ChatResponse, StreamEvent, TokenCount, Usage, normalize_finish
 from ._errors import map_sdk_error
 
 
@@ -22,23 +22,39 @@ class AnthropicClient(ModelClient):
             raise ConfigurationError("ANTHROPIC_API_KEY (or api_key) is required", provider="anthropic")
         self._sdk = anthropic
         self._cfg = config
+        self.model = config.model
         self._client = anthropic.AsyncAnthropic(
             api_key=key, base_url=config.base_url, timeout=config.timeout, max_retries=0,
         )
 
-    def _kwargs(self, r: ChatRequest) -> dict:
+    def _prompt(self, r: ChatRequest) -> dict:
         # Anthropic takes the system prompt as a top-level field, not a message.
         system = "\n\n".join(m.content for m in r.messages if m.role == "system")
         kw = {
             "model": r.model or self._cfg.model,
             "messages": [{"role": m.role, "content": m.content} for m in r.messages if m.role != "system"],
-            "max_tokens": r.max_tokens or self._cfg.options.get("default_max_tokens", 1024),  # required by API
         }
         if system: kw["system"] = system
+        return kw
+
+    def _kwargs(self, r: ChatRequest) -> dict:
+        kw = self._prompt(r)
+        kw["max_tokens"] = r.max_tokens or self._cfg.options.get("default_max_tokens", 1024)  # required by API
         if r.temperature is not None: kw["temperature"] = r.temperature
         if r.stop: kw["stop_sequences"] = r.stop
         kw.update(r.extra)
         return kw
+
+    async def count_tokens(self, request: ChatRequest) -> TokenCount:
+        # No public local tokenizer for current Claude models; the count endpoint is
+        # exact but is a network call, so it can fail like any other request.
+        try:
+            resp = await self._client.messages.count_tokens(**self._prompt(request))
+        except LLMError:
+            raise
+        except Exception as e:
+            raise map_sdk_error(e, self._sdk, self.provider) from e
+        return TokenCount(resp.input_tokens, source="api")
 
     async def chat(self, request: ChatRequest) -> ChatResponse:
         try:
