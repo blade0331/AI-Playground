@@ -34,7 +34,7 @@ Tests use pytest; CI, linting, and type checking are deliberately deferred. Stri
 - `data/`: downloaded datasets (`data/raw/`) and local caches. Gitignored.
 - `models/`: downloaded local model files. Do not commit model weights.
 
-`rag/`, `workflows/`, and `agentic_ai/` are empty packages so far; `core/` and `llmkit/` hold the working code.
+`core/` and `llmkit/` hold working code, and `rag/` has dataset loading, metrics, the `Retriever` protocol, and an evaluation runner. The user writes the Phase 1 retrievers (BM25, dense, hybrid, FAISS) themselves: review and answer questions, but do not implement them unless asked. `workflows/` and `agentic_ai/` are still empty packages.
 
 ## Architecture
 

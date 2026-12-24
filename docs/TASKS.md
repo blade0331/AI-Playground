@@ -8,9 +8,11 @@ Goal: measure how BM25, dense, and hybrid retrieval compare on the same data, an
 
 ### 1. Data and metrics
 
-- [ ] Shared corpus/queries/qrels format and a BEIR SciFact loader, with light text cleanup, validation of malformed rows and dangling qrels, and titles and source ids kept as metadata. Raw files are under `data/raw/` (gitignored).
-- [ ] Recall@K, Precision@K, MRR, and nDCG@10, tested against hand-computed values. Fix the conventions here: K values, tie-breaking, and averaging over every judged query, including those with no hits.
-- [ ] Evaluation runner that reports relevance and query latency (p50/p95) for any retriever through one small interface.
+- [x] Shared corpus/queries/qrels format and a BEIR SciFact loader, with light text cleanup, validation of malformed rows and dangling qrels, and titles and source ids kept as metadata. Raw files are under `data/raw/` (gitignored).
+- [x] Recall@K, Precision@K, MRR, and nDCG@10, tested against hand-computed values. Fix the conventions here: K values, tie-breaking, and averaging over every judged query, including those with no hits.
+- [x] Evaluation runner that reports relevance and query latency (p50/p95) for any retriever through one small interface.
+
+The four retrievers (BM25, dense, hybrid, and FAISS) are written by the repository owner. Each one implements `Retriever` (`rag/retrieval.py`), is added to `RETRIEVERS` in `tests/test_retrievers.py`, and joins `build_retrievers` in `examples/phase1_compare_retrievers.py`.
 
 ### 2. Baselines on SciFact
 

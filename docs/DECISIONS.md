@@ -41,6 +41,8 @@ Each record captures one design decision or notable fix: the forces behind it, w
 | [0011](#adr-0011-any-unserializable-extra-bypasses-the-cache) | Any unserializable `extra` bypasses the cache | Fix |
 | [0012](#adr-0012-logs-name-the-provider-that-answered) | Logs name the provider that answered | Fix |
 | [0013](#adr-0013-duckdb-for-vector-storage-faiss-for-approximate-search) | DuckDB for vector storage, FAISS for approximate search | Decision |
+| [0014](#adr-0014-strict-dataset-loading-and-fixed-metric-conventions) | Strict dataset loading and fixed metric conventions | Decision |
+| [0015](#adr-0015-retriever-interface-covers-search-only) | Retriever interface covers search only | Decision |
 
 ---
 
@@ -343,6 +345,56 @@ The HNSW settings were not matched, so these rows do not rank the two engines.
 **Revisit when.** Exact search misses a latency target, vectors no longer fit in memory, or several processes need to write (Phase 8).
 
 **Evidence.** The measurements above. The Phase 1 retrieval tasks will add repeatable benchmarks and tests.
+
+---
+
+## ADR-0014: Strict dataset loading and fixed metric conventions
+
+- **Status:** Accepted
+- **Date:** 2026-12-24
+- **Kind:** Decision
+
+**Context.** Every Phase 1 comparison depends on the dataset and metrics. Mistakes here do not crash; they shift scores. SciFact also stores the gold document ids in its query metadata, so passing that through could leak answers to a retriever.
+
+**Decision.**
+- *Loading:* any malformed row, duplicate id, or dangling judgment raises `DatasetError` with the file and line. Query metadata is dropped. `split` has no default.
+- *Cleanup:* decode HTML entities, remove invisible characters, replace control characters, collapse whitespace, and normalize to NFC. Lowercasing and stemming belong to each retriever's tokenizer.
+- *Metrics:* means cover every judged query, with missing ones scored 0. Precision divides by K. MRR is cut off at K. nDCG uses linear gain. Equal scores are ordered by ascending document id.
+
+**Alternatives considered.**
+- *Skip bad rows with a warning:* scores would change without anyone noticing.
+- *NFKC normalization:* turns "10⁵" into "105", which changes the meaning of scientific text.
+- *Average only over returned queries:* rewards a retriever for returning nothing on hard queries.
+- *Use `pytrec_eval` directly:* a compiled dependency for a few short formulas that are part of what this phase teaches. It served as a one-off check instead.
+
+**Consequences.** Datasets with known dangling judgments will not load until a deliberate exception is added. Ties can order differently from `trec_eval`, which breaks them by descending id.
+
+**Revisit when.** A dataset has queries with no relevant document, or needs exponential gain for graded judgments.
+
+**Evidence.** `rag/datasets.py`, `rag/metrics.py`; `tests/test_datasets.py`, `tests/test_metrics.py`. Recall, precision, MRR, and nDCG matched `pytrec_eval` within 1e-15 on 300 random graded queries without ties.
+
+---
+
+## ADR-0015: Retriever interface covers search only
+
+- **Status:** Accepted
+- **Date:** 2026-12-24
+- **Kind:** Decision
+
+**Context.** BM25, dense, hybrid, and FAISS retrievers must be interchangeable in one evaluation runner, but they build and store their indexes very differently.
+
+**Decision.** `Retriever` is a protocol with `name` and `search(query, k) -> hits`. Building or loading an index belongs to each constructor. Hits carry scores as well as ids. The evaluation runner checks every result against the contract and raises on a violation.
+
+**Alternatives considered.**
+- *Add `index(documents)` to the interface:* does not fit an index loaded from disk or a hybrid built from other retrievers.
+- *Return ids only:* weighted score fusion needs the scores.
+- *Repair bad results in the runner:* hides bugs, such as row numbers returned in place of document ids.
+
+**Consequences.** Any retriever passes the shared tests in `tests/test_retrievers.py` by being added to one dictionary. Latency is measured one query at a time, so it says nothing about throughput or batching.
+
+**Revisit when.** Filters (Phase 4), batched queries, or a remote store that needs async search.
+
+**Evidence.** `rag/retrieval.py`, `rag/evaluation.py`; `tests/test_retrievers.py`, `tests/test_evaluation.py`.
 
 ---
 

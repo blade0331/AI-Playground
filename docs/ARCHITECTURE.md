@@ -8,7 +8,7 @@ How the system fits together and what it is built with. The reasons behind these
 |---|---|---|
 | `core/` | Settings, seeding, embeddings (`Embedder` protocol), logging setup | Working |
 | `llmkit/` | Provider adapters, chat types, and model-call behavior | Working |
-| `rag/` | Retrieval and RAG | Empty; Phase 1 starts here |
+| `rag/` | Retrieval and RAG | Dataset loading, metrics, retriever interface, and evaluation working; real retrievers next |
 | `workflows/` | Composed, stateful workflows | Empty |
 | `agentic_ai/` | Tool-using agents | Empty |
 
@@ -64,7 +64,9 @@ client = LoggingClient(CachingClient(
 - Gemini's OpenAI-compatible endpoint leaves thinking tokens out of reported output, so `usage` understates cost.
 - `ChatRequest.extra` passes provider-specific arguments through, which reduces portability.
 
-## Retrieval flow (planned, Phase 1)
+## Retrieval flow (Phase 1, in progress)
+
+Loading (`rag/datasets.py`), metrics (`rag/metrics.py`), and the evaluation runner (`rag/evaluation.py`) exist. Retrievers plug in through the `Retriever` protocol (`rag/retrieval.py`); so far only a word-overlap floor does. The indexes and fusion below are planned.
 
 ```mermaid
 flowchart LR
