@@ -16,7 +16,7 @@ dependencies = [
     "huggingface-hub>=0.34.0",
     "pydantic-settings>=2.16.4",
     "tiktoken>=0.14.0",
-    "pyarrow>=27.0.0",
+    "pyarrow>=26",
     "duckdb>=2.0.1",
     "faiss-cpu>=1.16.1",
 ]
@@ -43,5 +43,6 @@ torchvision = [
 
 [dependency-groups]
 dev = [
+    "mlflow>=3.19",
     "pytest>=9.2.0",
 ]

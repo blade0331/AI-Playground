@@ -18,6 +18,8 @@ uv add anthropic                     # required before using the Anthropic adapt
 uv run pytest                        # all tests
 uv run pytest tests/test_resilience.py::test_retries_are_bounded   # a single test
 uv run python examples/phase0_foundations.py --pretty   # Phase 0 example, offline
+uv run python examples/phase1_compare_retrievers.py --mlflow     # compare retrievers and save the runs
+uv run mlflow ui --backend-store-uri sqlite:///data/mlflow.db    # browse saved runs
 ```
 
 Tests use pytest; CI, linting, and type checking are deliberately deferred. Strict `xfail` tests mark known gaps: remove the marker when fixing one. To exercise model-call code without network or keys, use the `fake` provider (below).

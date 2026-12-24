@@ -103,4 +103,5 @@ DuckDB will store vectors, text, and metadata, and dense search will be exact by
 | Validation and settings | Pydantic settings; dataclasses for chat types |
 | Cache storage | In-memory LRU or SQLite |
 | Logging | Standard library `logging`, JSON lines |
+| Experiment tracking | MLflow with a local SQLite file, `data/mlflow.db` (dev dependency) |
 | Tests | pytest |

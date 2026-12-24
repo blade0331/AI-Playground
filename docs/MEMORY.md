@@ -32,6 +32,7 @@ What has been completed and decided so far. Add an entry when a task in [TASKS.m
 | Recall, precision, MRR, and nDCG (2026-12-24) | `rag/metrics.py` |
 | Retriever interface and evaluation runner (2026-12-24) | `rag/retrieval.py`, `rag/evaluation.py` |
 | Word-overlap floor and comparison script (2026-12-24) | `rag/baselines.py`, `examples/phase1_compare_retrievers.py` |
+| Local MLflow tracking (2026-12-24) | `rag/tracking.py`, `--mlflow` in `examples/phase1_compare_retrievers.py` |
 | Runnable example for the loader and metrics | `examples/phase1_dataset_and_metrics.py` |
 
 ## Decisions taken
@@ -55,6 +56,7 @@ What has been completed and decided so far. Add an entry when a task in [TASKS.m
 | 0013 | DuckDB stores vectors and searches exactly; FAISS is for approximate search |
 | 0014 | Dataset loading is strict and metric conventions are fixed |
 | 0015 | The retriever interface covers search only |
+| 0016 | MLflow tracks experiments locally in `data/mlflow.db` |
 
 ### Project
 

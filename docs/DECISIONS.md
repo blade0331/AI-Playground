@@ -43,6 +43,7 @@ Each record captures one design decision or notable fix: the forces behind it, w
 | [0013](#adr-0013-duckdb-for-vector-storage-faiss-for-approximate-search) | DuckDB for vector storage, FAISS for approximate search | Decision |
 | [0014](#adr-0014-strict-dataset-loading-and-fixed-metric-conventions) | Strict dataset loading and fixed metric conventions | Decision |
 | [0015](#adr-0015-retriever-interface-covers-search-only) | Retriever interface covers search only | Decision |
+| [0016](#adr-0016-mlflow-for-local-experiment-tracking) | MLflow for local experiment tracking | Decision |
 
 ---
 
@@ -395,6 +396,30 @@ The HNSW settings were not matched, so these rows do not rank the two engines.
 **Revisit when.** Filters (Phase 4), batched queries, or a remote store that needs async search.
 
 **Evidence.** `rag/retrieval.py`, `rag/evaluation.py`; `tests/test_retrievers.py`, `tests/test_evaluation.py`.
+
+---
+
+## ADR-0016: MLflow for local experiment tracking
+
+- **Status:** Accepted
+- **Date:** 2026-12-24
+- **Kind:** Decision
+
+**Context.** Tuning BM25 and fusion weights produces more runs than a printed table can track. Tracking should stay on this machine and use a tool common in industry. Our `pyarrow>=27` conflicted with MLflow's `pyarrow<27`, so a plain `uv add mlflow` silently chose version 1.27.
+
+**Decision.** Use MLflow 3.19 or newer as a dev dependency, saving to `data/mlflow.db`. Lower our requirement to `pyarrow>=26`. Logging is opt-in through `--mlflow` and lives in `rag/tracking.py`, so retrievers do not depend on it. Each split has its own experiment, and runs record the git commit and whether the tree was dirty.
+
+**Alternatives considered.**
+- *`mlflow-skinny`:* 16 new packages instead of 52, but no web page.
+- *Weights & Biases:* its full dashboard needs its cloud or a self-hosted server.
+- *Trackio:* light and local, but newer and less used in industry.
+- *DVCLive, TensorBoard, Aim:* 68 new packages; built around training curves; no release since May 2025.
+
+**Consequences.** 52 more dev packages. `pyarrow` stays below 27 until MLflow allows it.
+
+**Revisit when.** MLflow supports `pyarrow` 27, or its dependencies block another upgrade.
+
+**Evidence.** `rag/tracking.py`; `tests/test_tracking.py`.
 
 ---
 
