@@ -16,6 +16,14 @@ For each project, aim to capture:
 - Logs, traces, latency, and cost where relevant.
 - A short explanation of tradeoffs and known limitations.
 
+## Documentation
+
+- [PRD](docs/PRD.md): target users, goals, and scope.
+- [Architecture](docs/ARCHITECTURE.md): flows and tech stack.
+- [Tasks](docs/TASKS.md): the current task list.
+- [Memory](docs/MEMORY.md): completed tasks and decisions taken.
+- [Decisions](docs/DECISIONS.md): the full reasoning behind design decisions and fixes.
+
 ## Learning roadmap
 
 | Phase | Build | Learn | Production practice |
@@ -81,7 +89,7 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-Wrap clients with `RetryingClient` for bounded retries, `FallbackClient` to try providers in order, `CachingClient` to reuse responses, and `LoggingClient` for one structured log event per call. See [the llmkit module guide](docs/LLMKIT.md) for supported behavior and current limitations.
+Wrap clients with `RetryingClient` for bounded retries, `FallbackClient` to try providers in order, `CachingClient` to reuse responses, and `LoggingClient` for one structured log event per call. See [the architecture document](docs/ARCHITECTURE.md) for supported behavior and current limitations.
 
 `examples/phase0_foundations.py` runs these together. It works offline with the fake provider, or with Gemini through its OpenAI-compatible endpoint:
 

@@ -52,14 +52,14 @@ Everything implements the `ModelClient` ABC (`base.py`): async `chat()`, `stream
 - **Logging**: library modules log with `logging.getLogger(__name__)` and fields in `extra`, and never configure handlers. Applications call `core.logs.configure_logging()`. Prompt and completion text are logged only with `LoggingClient(log_content=True)`.
 - **Fake provider**: `ProviderConfig(provider="fake", model="x", options={...})` echoes the last user message. The options `reply`, `fail_with` (an `LLMError` instance), and `fail_times` script replies and failures; requests are recorded in `client.calls`. Its token counts are whitespace words, so `count_tokens()` matches its reported usage exactly.
 
-See [docs/LLMKIT.md](docs/LLMKIT.md) for usage and current limitations.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the call flow, log events, and current limitations.
 
 ### Types and interfaces
 
 - `llmkit/types.py` is the only home of the chat request and response types. The duplicate Pydantic versions in `core/schemas.py` were removed (see [docs/DECISIONS.md](docs/DECISIONS.md)); validate external input at the boundary that receives it, not with a second set of chat types.
 - Retrieval code depends on the `core.embedding.Embedder` protocol (`model_name`, `embedding_dim`, `embed(texts) -> float32 ndarray`), not on `TransformerEmbeddings`, so an API-backed embedder can replace it.
 - Wrapper `stream()` implementations iterate their inner stream inside `contextlib.aclosing`, so stopping early closes the provider stream immediately. New wrappers must do the same; `tests/test_stream_cleanup.py` checks every wrapper.
-- Record design decisions and notable fixes in [docs/DECISIONS.md](docs/DECISIONS.md) using its template.
+- Record design decisions and notable fixes in [docs/DECISIONS.md](docs/DECISIONS.md) using its template, and add a one-line entry to [docs/MEMORY.md](docs/MEMORY.md).
 
 ### Configuration
 
@@ -94,6 +94,12 @@ The user already knows how these systems work at a high level and is here for de
 - Say when a production practice is overkill at this repository's scale, and what would make it worthwhile.
 - Treat a roadmap item as done only when its behavior, including failure paths, is covered by tests and a small usage example exists.
 
-## Roadmaps
+## Project documents
 
-Use [docs/SHORT_TERM_ROADMAP.md](docs/SHORT_TERM_ROADMAP.md) to track the current implementation checklist and [docs/ROADMAP.md](docs/ROADMAP.md) for the full learning sequence. Keep progress status current as repository work is completed.
+Keep `docs/` to these files; do not add others without being asked.
+
+- [docs/PRD.md](docs/PRD.md): target users, goals, and scope.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): flows and tech stack. Update it when either changes.
+- [docs/TASKS.md](docs/TASKS.md): the task list for the current and upcoming phases. Check tasks off as they are completed.
+- [docs/MEMORY.md](docs/MEMORY.md): completed tasks and decisions taken. Add an entry when a task is finished or a decision is made.
+- [docs/DECISIONS.md](docs/DECISIONS.md): full decision records.
