@@ -70,7 +70,7 @@ client = LoggingClient(CachingClient(
 flowchart LR
     Raw[data/raw] --> Load[Load, clean, validate]
     Load --> BM25[BM25 index]
-    Load --> Dense[Dense index via Embedder]
+    Load --> Dense[Dense index in DuckDB via Embedder]
     Query[Queries] --> BM25
     Query --> Dense
     BM25 --> Fusion[Hybrid fusion]
@@ -81,7 +81,7 @@ flowchart LR
     Qrels[Qrels] --> Eval
 ```
 
-Dense search will be exact, with no vector database. Indexes will record the corpus hash, embedding model, and build settings, and refuse to load on a mismatch.
+DuckDB will store vectors, text, and metadata, and dense search will be exact by default. FAISS will be used to compare approximate indexes against it (see [ADR-0013](DECISIONS.md#adr-0013-duckdb-for-vector-storage-faiss-for-approximate-search)). Indexes will record the corpus hash, embedding model, and build settings, and refuse to load on a mismatch.
 
 ## Configuration
 
@@ -97,6 +97,7 @@ Dense search will be exact, with no vector database. Indexes will record the cor
 | Model providers | OpenAI SDK, also used for Gemini and other compatible servers; Anthropic SDK (optional install); offline `fake` provider |
 | Token counting | tiktoken, Anthropic count API, or a labeled estimate |
 | Data | NumPy, pandas, PyArrow (Parquet) |
+| Vector storage and search (Phase 1, planned) | DuckDB for storage and exact search; FAISS (CPU) for approximate search |
 | Validation and settings | Pydantic settings; dataclasses for chat types |
 | Cache storage | In-memory LRU or SQLite |
 | Logging | Standard library `logging`, JSON lines |

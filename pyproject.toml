@@ -17,6 +17,8 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "tiktoken>=0.14.0",
     "pyarrow>=27.0.0",
+    "duckdb>=2.0.1",
+    "faiss-cpu>=1.16.1",
 ]
 
 [project.scripts]

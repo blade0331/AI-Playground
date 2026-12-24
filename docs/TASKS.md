@@ -16,12 +16,13 @@ Goal: measure how BM25, dense, and hybrid retrieval compare on the same data, an
 
 - [ ] BM25 written from scratch with a configurable tokenizer, checked against a reference library.
 - [ ] Exact (brute-force) dense retrieval through the `Embedder` protocol, starting with `TransformerEmbeddings`. First decide whether the protocol should separate query and document embedding, which E5-style models need.
-- [ ] Versioned on-disk index that records the corpus hash, embedding model, and build settings, and refuses to load on a mismatch.
+- [ ] Versioned on-disk index in DuckDB (vectors, text, and metadata; [ADR-0013](DECISIONS.md#adr-0013-duckdb-for-vector-storage-faiss-for-approximate-search)) that records the corpus hash, embedding model, and build settings, and refuses to load on a mismatch.
 
 ### 3. Comparisons
 
 - [ ] Hybrid retrieval: reciprocal rank fusion first, then weighted score fusion, compared against both baselines.
 - [ ] Chunking with max-score-per-document aggregation, compared against truncated documents. About 71% of SciFact documents exceed the embedder's 256-token limit, so the dense baseline does not see their endings.
+- [ ] FAISS approximate search (HNSW, then IVF) compared with exact search: overlap with exact results, relevance, latency, and build time across index settings.
 - [ ] Pooled HotpotQA (distractor) corpus with defined deduplication and stable document ids, then the same comparison on it. This pooling is custom, so scores are not comparable to published results.
 
 ### 4. Wrap-up
@@ -30,7 +31,7 @@ Goal: measure how BM25, dense, and hybrid retrieval compare on the same data, an
 
 **Evaluation rule:** tune parameters (BM25 `k1`/`b`, fusion weights, chunk size) on the SciFact train qrels only, and use the test qrels only for reporting.
 
-**Out of scope for now:** vector databases and approximate search (exact search is fast enough at about 5,000 documents), and reranking, query rewriting, and metadata filters (Phase 4).
+**Out of scope for now:** vector database servers such as Qdrant (Phase 8), and reranking, query rewriting, and metadata filters (Phase 4).
 
 ## Known gaps
 

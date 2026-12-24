@@ -40,6 +40,7 @@ Each record captures one design decision or notable fix: the forces behind it, w
 | [0010](#adr-0010-separate-cache-entries-for-chat-and-stream) | Separate cache entries for chat and stream | Fix |
 | [0011](#adr-0011-any-unserializable-extra-bypasses-the-cache) | Any unserializable `extra` bypasses the cache | Fix |
 | [0012](#adr-0012-logs-name-the-provider-that-answered) | Logs name the provider that answered | Fix |
+| [0013](#adr-0013-duckdb-for-vector-storage-faiss-for-approximate-search) | DuckDB for vector storage, FAISS for approximate search | Decision |
 
 ---
 
@@ -307,6 +308,41 @@ Each record captures one design decision or notable fix: the forces behind it, w
 **Revisit when.** `StreamEvent` gains provider or model fields.
 
 **Evidence.** `tests/test_logging.py::test_logs_name_the_provider_that_actually_answered`.
+
+---
+
+## ADR-0013: DuckDB for vector storage, FAISS for approximate search
+
+- **Status:** Accepted
+- **Date:** 2026-12-24
+- **Kind:** Decision
+
+**Context.** Phase 1 needs somewhere to keep vectors with their text and metadata, and a way to learn approximate search. The corpus is small (5,183 SciFact documents), so scale does not force the choice. A one-off check on SciFact with MiniLM embeddings and 200 queries, on the development machine, gave:
+
+| Search | Median latency | Top-10 overlap with exact |
+|---|---|---|
+| NumPy, exact | 0.28 ms | baseline |
+| FAISS flat, exact | 0.22 ms | 100% |
+| FAISS HNSW (M=32, default search settings) | 0.04 ms | 95.7% |
+| DuckDB, exact | 4.98 ms | 100% |
+| DuckDB HNSW (default settings) | 1.71 ms | 99.1% |
+
+The HNSW settings were not matched, so these rows do not rank the two engines.
+
+**Decision.** Store vectors, text, and metadata in DuckDB and search them exactly. Use FAISS (`faiss-cpu`) to study approximate indexes. Keep exact NumPy search as the relevance baseline. Retrieval code depends on a small retriever interface, not on either library.
+
+**Alternatives considered.**
+- *Chroma:* adds 46 packages, against 1 each for DuckDB and FAISS.
+- *LanceDB, sqlite-vec:* light and workable, but add little here beyond DuckDB; not benchmarked.
+- *Qdrant:* closer to production, but HNSW needs a running server. Reconsider in Phase 8.
+- *DuckDB HNSW on disk:* DuckDB marks persistence as experimental and disables it by default.
+- *NumPy only:* fast enough, but teaches nothing about storage, filtering, or approximate search.
+
+**Consequences.** Two search libraries to keep in sync: a FAISS index holds only vectors, so row ids must map back to DuckDB, and an index must be rebuilt when its data changes. Both run in process, so neither serves concurrent users.
+
+**Revisit when.** Exact search misses a latency target, vectors no longer fit in memory, or several processes need to write (Phase 8).
+
+**Evidence.** The measurements above. The Phase 1 retrieval tasks will add repeatable benchmarks and tests.
 
 ---
 

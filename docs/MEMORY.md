@@ -42,6 +42,7 @@ What has been completed and decided so far. Add an entry when a task in [TASKS.m
 | 0010 | Chat and stream calls use separate cache entries |
 | 0011 | Requests with unserializable `extra` bypass the cache |
 | 0012 | Logs name the provider that answered |
+| 0013 | DuckDB stores vectors and searches exactly; FAISS is for approximate search |
 
 ### Project
 
